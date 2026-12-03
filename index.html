@@ -124,11 +124,21 @@ function audio() {
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       distCurve = new Float32Array(1024);
       for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; distCurve[i] = (3 + 60) * x * 20 * Math.PI / 180 / (Math.PI + 60 * Math.abs(x)); }
-      nextNote = AC.currentTime + 0.1;
-      if (!startBand()) setInterval(scheduler, 25); // egen synt om Tone.js inte laddats
+      AC.addEventListener('statechange', startMusic);
     } catch (e) { AC = null; }
   }
-  if (AC && AC.state !== 'running') AC.resume().catch(() => {});
+  if (AC && AC.state !== 'running') AC.resume().then(startMusic, () => {});
+  startMusic();
+}
+// Bandet startas först när ljudet faktiskt är igång. Startas det medan AudioContexten fortfarande är
+// låst (som på Android när den skapas vid pointerdown) blir Tone-transporten stående.
+let musicStarted = false;
+function startMusic() {
+  if (!AC || AC.state !== 'running') return;
+  if (!musicStarted) {
+    musicStarted = true; nextNote = AC.currentTime + 0.1;
+    if (!startBand()) setInterval(scheduler, 25); // egen synt om Tone.js inte laddats
+  } else if (bandOut && Tone.Transport.state !== 'started') Tone.Transport.start('+0.05');
 }
 // Mobilwebbläsare räknar inte pointerdown från ett finger som tillstånd att spela ljud, bara när fingret lyfts.
 // Väck därför ljudet igen på pointerup/touchend/click/keydown tills det går. På iPhone ska musiken
@@ -151,7 +161,7 @@ if (location.hash === '#debug') {
     let lvl = '-';
     try { if (window.__dbgWave) lvl = Math.max(...__dbgWave.getValue().map(Math.abs)).toFixed(3); else if (bandOut) { window.__dbgWave = new Tone.Waveform(512); bandOut.connect(__dbgWave); } } catch (e) { lvl = 'err ' + e.name; }
     box.textContent = [
-      'version 2026-12-03b',
+      'version 2026-12-03c',
       'Tone: ' + (typeof Tone === 'undefined' ? 'SAKNAS' : Tone.version),
       'AC: ' + (AC ? AC.state + ' t=' + AC.currentTime.toFixed(1) + ' ' + AC.sampleRate + 'Hz' : 'inte skapad'),
       'Transport: ' + (typeof Tone !== 'undefined' ? Tone.Transport.state : '-') + '  band: ' + (bandOut ? 'ja' : 'nej'),
