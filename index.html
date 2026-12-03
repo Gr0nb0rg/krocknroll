@@ -127,9 +127,16 @@ function audio() {
       AC.addEventListener('statechange', startMusic);
     } catch (e) { AC = null; }
   }
+  if (document.hidden) return;
   if (AC && AC.state !== 'running') AC.resume().then(startMusic, () => {});
   startMusic();
 }
+// Tystna helt när sidan inte syns: annan flik, annan app, skärmen släckt eller sidan stängd.
+// Mobilwebbläsare låter annars Web Audio spela vidare i bakgrunden. Ljudet kommer tillbaka när sidan syns igen.
+function pauseAudio() { if (AC && AC.state === 'running') AC.suspend().catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseAudio(); else if (AC) audio(); });
+window.addEventListener('pagehide', pauseAudio);
+window.addEventListener('blur', () => { if (document.hidden) pauseAudio(); });
 // Bandet startas först när ljudet faktiskt är igång. Startas det medan AudioContexten fortfarande är
 // låst (som på Android när den skapas vid pointerdown) blir Tone-transporten stående.
 let musicStarted = false;
@@ -161,7 +168,7 @@ if (location.hash === '#debug') {
     let lvl = '-';
     try { if (window.__dbgWave) lvl = Math.max(...__dbgWave.getValue().map(Math.abs)).toFixed(3); else if (bandOut) { window.__dbgWave = new Tone.Waveform(512); bandOut.connect(__dbgWave); } } catch (e) { lvl = 'err ' + e.name; }
     box.textContent = [
-      'version 2026-12-03c',
+      'version 2026-12-03d',
       'Tone: ' + (typeof Tone === 'undefined' ? 'SAKNAS' : Tone.version),
       'AC: ' + (AC ? AC.state + ' t=' + AC.currentTime.toFixed(1) + ' ' + AC.sampleRate + 'Hz' : 'inte skapad'),
       'Transport: ' + (typeof Tone !== 'undefined' ? Tone.Transport.state : '-') + '  band: ' + (bandOut ? 'ja' : 'nej'),
