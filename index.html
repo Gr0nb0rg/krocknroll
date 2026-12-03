@@ -140,6 +140,28 @@ function unlockAudio() {
   try { const s = AC.createBufferSource(); s.buffer = AC.createBuffer(1, 1, 22050); s.connect(AC.destination); s.start(0); } catch (e) {}
 }
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlockAudio, { passive: true });
+// felsökning: lägg till #debug i adressen för att se ljudets status
+const AUDIO_LOG = [];
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) window.addEventListener(ev, () => { AUDIO_LOG.push({ pointerdown: 'ned', pointerup: 'upp', touchend: 'touch', click: 'klick' }[ev] + ':' + (AC ? AC.state[0] : '-')); if (AUDIO_LOG.length > 8) AUDIO_LOG.shift(); }, { passive: true, capture: true });
+if (location.hash === '#debug') {
+  const box = document.createElement('pre');
+  box.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:9;margin:0;padding:8px;font:12px/1.35 monospace;color:#0f0;background:rgba(0,0,0,.8);border-radius:6px;pointer-events:none;white-space:pre-wrap;max-width:90vw';
+  document.body.appendChild(box);
+  setInterval(() => {
+    let lvl = '-';
+    try { if (window.__dbgWave) lvl = Math.max(...__dbgWave.getValue().map(Math.abs)).toFixed(3); else if (bandOut) { window.__dbgWave = new Tone.Waveform(512); bandOut.connect(__dbgWave); } } catch (e) { lvl = 'err ' + e.name; }
+    box.textContent = [
+      'version 2026-12-03b',
+      'Tone: ' + (typeof Tone === 'undefined' ? 'SAKNAS' : Tone.version),
+      'AC: ' + (AC ? AC.state + ' t=' + AC.currentTime.toFixed(1) + ' ' + AC.sampleRate + 'Hz' : 'inte skapad'),
+      'Transport: ' + (typeof Tone !== 'undefined' ? Tone.Transport.state : '-') + '  band: ' + (bandOut ? 'ja' : 'nej'),
+      'musik på: ' + musicOn + '  nivå: ' + lvl,
+      'audioSession: ' + (navigator.audioSession ? navigator.audioSession.type : 'finns ej'),
+      'händelser: ' + AUDIO_LOG.join(' '),
+      navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 110),
+    ].join('\n');
+  }, 400);
+}
 const N = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI -> Hz
 function env(g, t, vol, dur) { g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); }
 function guitar(notes, t, dur, vol, dest, cutoff = 2600) {
