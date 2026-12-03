@@ -128,8 +128,18 @@ function audio() {
       if (!startBand()) setInterval(scheduler, 25); // egen synt om Tone.js inte laddats
     } catch (e) { AC = null; }
   }
-  if (AC && AC.state === 'suspended') AC.resume();
+  if (AC && AC.state !== 'running') AC.resume().catch(() => {});
 }
+// Mobilwebbläsare räknar inte pointerdown från ett finger som tillstånd att spela ljud, bara när fingret lyfts.
+// Väck därför ljudet igen på pointerup/touchend/click/keydown tills det går. På iPhone ska musiken
+// dessutom höras även när ringknappen står på ljudlöst.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+function unlockAudio() {
+  audio();
+  if (!AC || AC.state === 'running') return;
+  try { const s = AC.createBufferSource(); s.buffer = AC.createBuffer(1, 1, 22050); s.connect(AC.destination); s.start(0); } catch (e) {}
+}
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlockAudio, { passive: true });
 const N = n => 440 * Math.pow(2, (n - 69) / 12); // MIDI -> Hz
 function env(g, t, vol, dur) { g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur); }
 function guitar(notes, t, dur, vol, dest, cutoff = 2600) {
